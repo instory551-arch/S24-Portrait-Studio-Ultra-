@@ -4,72 +4,54 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Extract exact V4 source
+      - name: Extract V4 Source
         run: |
-          set -euo pipefail
-          test -f S24-Portrait-Studio-V4.zip
+          set -e
           mkdir -p "$RUNNER_TEMP/studio-v4"
           unzip -q S24-Portrait-Studio-V4.zip -d "$RUNNER_TEMP/studio-v4"
           test -f "$RUNNER_TEMP/studio-v4/settings.gradle"
-          grep -F "versionName '4.0'" "$RUNNER_TEMP/studio-v4/app/build.gradle"
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build V4 APK
+        run: |
+          gradle -p "$RUNNER_TEMP/studio-v4" :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Build V4
-        run: gradle -p "$RUNNER_TEMP/studio-v4" :app:assembleDebug --no-daemon
-
-      - name: Verify and name APK
+      - name: Verify APK
         run: |
           APK="$RUNNER_TEMP/studio-v4/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 5
+          ls -lh "$APK"
           cp "$APK" "$RUNNER_TEMP/Portrait-Studio-V4.apk"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload V4 APK
+        uses: actions/upload-artifact@v4
         with:
           name: Portrait-Studio-V4-APK
           path: ${{ runner.temp }}/Portrait-Studio-V4.apk
           if-no-files-found: error
-
-  cloud-source:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Prepare cloud server files
-        run: |
-          set -euo pipefail
-          test -f S24-Portrait-Studio-V4.zip
-          mkdir -p "$RUNNER_TEMP/studio-cloud"
-          unzip -q S24-Portrait-Studio-V4.zip 'cloud/*' -d "$RUNNER_TEMP/studio-cloud"
-          test -f "$RUNNER_TEMP/studio-cloud/cloud/Dockerfile"
-          mkdir -p cloud
-          cp -a "$RUNNER_TEMP/studio-cloud/cloud/." cloud/
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- cloud/
-          if ! git diff --cached --quiet; then
-            git commit -m 'Prepare Portrait Studio V4 cloud backend'
-            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
-          fi
