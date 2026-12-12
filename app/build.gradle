@@ -1,0 +1,6 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.portraitstudio.camera'
+    compileSdk 35
+    defaultConfig { applicationId 'com.portraitstudio.camera'; minSdk 29; targetSdk 34; versionCode 3; versionName '2.1' }
+}
