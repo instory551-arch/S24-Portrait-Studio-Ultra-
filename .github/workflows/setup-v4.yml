@@ -22,6 +22,14 @@ jobs:
           unzip -q S24-Portrait-Studio-V4.zip -d "$RUNNER_TEMP/studio-v4"
           test -f "$RUNNER_TEMP/studio-v4/settings.gradle"
 
+      - name: Fix Camera Class Conflict
+        run: |
+          FILE="$RUNNER_TEMP/studio-v4/app/src/main/java/com/portraitstudio/camera/MainActivity.java"
+          test -f "$FILE"
+          sed -i '/import androidx.camera.core.\*;/a import androidx.camera.core.Camera;' "$FILE"
+          grep -F 'import androidx.camera.core.Camera;' "$FILE"
+          echo "Camera conflict fixed"
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -40,7 +48,7 @@ jobs:
 
       - name: Build V4 APK
         run: |
-          gradle -p "$RUNNER_TEMP/studio-v4" :app:assembleDebug --no-daemon --stacktrace
+          gradle -p "$RUNNER_TEMP/studio-v4" :app:assembleDebug --no-daemon
 
       - name: Verify APK
         run: |
